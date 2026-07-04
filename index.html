@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌿 식물 도우미</title>
+<style>
+  :root {
+    --green: #2e7d32;
+    --green-light: #e8f5e9;
+    --bg: #f6f8f4;
+    --card: #ffffff;
+    --text: #263228;
+    --muted: #6b7d6e;
+    --border: #dde5dc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+
+  header { text-align: center; margin-bottom: 20px; }
+  header h1 { font-size: 1.9rem; color: var(--green); }
+  header p { color: var(--muted); margin-top: 6px; font-size: 0.95rem; }
+
+  .searchbox {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--card); border: 2px solid var(--border);
+    border-radius: 14px; padding: 12px 16px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+  }
+  .searchbox:focus-within { border-color: var(--green); }
+  .searchbox input {
+    flex: 1; border: none; outline: none; font-size: 1.05rem; background: transparent;
+  }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+  .chip {
+    border: 1px solid var(--border); background: var(--card);
+    border-radius: 20px; padding: 5px 13px; font-size: 0.85rem;
+    cursor: pointer; color: var(--muted); user-select: none;
+  }
+  .chip.on { background: var(--green); color: #fff; border-color: var(--green); }
+
+  .count { color: var(--muted); font-size: 0.85rem; margin: 10px 2px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 16px; cursor: pointer; transition: transform .12s, box-shadow .12s;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(46,125,50,0.12); }
+  .card h3 { font-size: 1.1rem; margin-bottom: 4px; }
+  .card .cat { font-size: 0.78rem; color: var(--muted); }
+  .card .sum { font-size: 0.86rem; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+
+  .badge {
+    display: inline-block; font-size: 0.72rem; padding: 2px 8px;
+    border-radius: 10px; margin-left: 6px; vertical-align: middle;
+  }
+  .b-easy   { background: #e3f2e6; color: #2e7d32; }
+  .b-normal { background: #fff3e0; color: #b26a00; }
+  .b-hard   { background: #fdecea; color: #c62828; }
+
+  .empty {
+    text-align: center; padding: 50px 20px; color: var(--muted);
+    background: var(--card); border: 1px dashed var(--border); border-radius: 14px;
+  }
+  .empty b { color: var(--green); }
+
+  /* 상세 화면 */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(20,30,20,0.45);
+    display: none; align-items: flex-start; justify-content: center;
+    padding: 30px 14px; overflow-y: auto; z-index: 10;
+  }
+  .overlay.show { display: flex; }
+  .detail {
+    background: var(--card); border-radius: 18px; max-width: 640px; width: 100%;
+    padding: 28px; position: relative; margin-bottom: 40px;
+  }
+  .detail .close {
+    position: absolute; top: 14px; right: 16px; border: none; background: none;
+    font-size: 1.5rem; cursor: pointer; color: var(--muted);
+  }
+  .detail h2 { color: var(--green); font-size: 1.5rem; }
+  .detail .alias { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+  .detail .sum { margin: 14px 0 18px; line-height: 1.55; background: var(--green-light); padding: 12px 14px; border-radius: 10px; }
+  .sec { margin-bottom: 14px; }
+  .sec h4 { font-size: 0.95rem; margin-bottom: 4px; }
+  .sec p, .sec li { font-size: 0.92rem; line-height: 1.6; color: #37463a; }
+  .sec ul { padding-left: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🌿 식물 도우미</h1>
+    <p>식물 이름을 검색하면 관리법을 알려드려요 · 총 <span id="total">0</span>종 수록</p>
+  </header>
+
+  <div class="searchbox">
+    <span>🔍</span>
+    <input id="q" type="text" placeholder="식물 이름 검색 (예: 몬스테라, 스투키, 로즈마리...)" autofocus>
+  </div>
+
+  <div class="chips" id="chips"></div>
+  <div class="count" id="count"></div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" style="display:none">
+    <p>😢 <b id="emptyName"></b> 은(는) 아직 목록에 없어요.</p>
+    <p style="margin-top:8px">클로드에게 "식물도우미에 ○○ 추가해줘"라고 말하면 추가할 수 있어요.</p>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="detail" id="detail"></div>
+</div>
+
+<script>
+let PLANTS = [];
+let activeCat = "전체";
+
+const $ = id => document.getElementById(id);
+
+// 검색 비교용: 공백 제거 + 소문자화 (예: "몬스테라 델리시오사" ≈ "몬스테라델리시오사")
+const norm = s => (s || "").toLowerCase().replace(/\s+/g, "");
+
+const badgeClass = d =>
+  d.includes("쉬움") ? "b-easy" : d.includes("어려움") ? "b-hard" : "b-normal";
+
+function matches(p, q) {
+  if (!q) return true;
+  const targets = [p.name, ...(p.aliases || []), p.category].map(norm);
+  return targets.some(t => t.includes(q));
+}
+
+function render() {
+  const q = norm($("q").value);
+  let list = PLANTS.filter(p => matches(p, q));
+  if (activeCat !== "전체") list = list.filter(p => p.category === activeCat);
+
+  $("grid").innerHTML = list.map((p, i) => `
+    <div class="card" onclick="openDetail(${PLANTS.indexOf(p)})">
+      <h3>${p.name}<span class="badge ${badgeClass(p.difficulty)}">${p.difficulty}</span></h3>
+      <div class="cat">${p.category} · ${(p.aliases||[])[0] || ""}</div>
+      <div class="sum">${p.summary}</div>
+    </div>`).join("");
+
+  $("count").textContent = q || activeCat !== "전체" ? `${list.length}종 표시 중` : "";
+  const noResult = q && list.length === 0;
+  $("empty").style.display = noResult ? "block" : "none";
+  if (noResult) $("emptyName").textContent = $("q").value.trim();
+}
+
+function openDetail(idx) {
+  const p = PLANTS[idx];
+  const secs = [
+    ["💧 물주기", p.water],
+    ["☀️ 빛", p.light],
+    ["🌡️ 온도·환경", p.env],
+    ["🪴 흙·분갈이", p.soil],
+    ["🌱 비료", p.feed],
+    ["🐾 반려동물", p.pet],
+  ];
+  $("detail").innerHTML = `
+    <button class="close" onclick="closeDetail()">✕</button>
+    <h2>${p.name}<span class="badge ${badgeClass(p.difficulty)}">${p.difficulty}</span></h2>
+    <div class="alias">${p.category} · ${(p.aliases||[]).join(" / ")}</div>
+    <div class="sum">${p.summary}</div>
+    ${secs.map(([t, v]) => v ? `<div class="sec"><h4>${t}</h4><p>${v}</p></div>` : "").join("")}
+    ${p.problems && p.problems.length ? `
+      <div class="sec"><h4>⚠️ 자주 생기는 문제</h4>
+      <ul>${p.problems.map(x => `<li>${x}</li>`).join("")}</ul></div>` : ""}
+    ${p.tip ? `<div class="sec"><h4>💡 꿀팁</h4><p>${p.tip}</p></div>` : ""}
+  `;
+  $("overlay").classList.add("show");
+  document.body.style.overflow = "hidden";
+}
+
+function closeDetail() {
+  $("overlay").classList.remove("show");
+  document.body.style.overflow = "";
+}
+$("overlay").addEventListener("click", e => { if (e.target === $("overlay")) closeDetail(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDetail(); });
+
+function renderChips() {
+  const cats = ["전체", ...new Set(PLANTS.map(p => p.category))];
+  $("chips").innerHTML = cats.map(c =>
+    `<span class="chip ${c === activeCat ? "on" : ""}" onclick="setCat('${c}')">${c}</span>`).join("");
+}
+
+function setCat(c) {
+  activeCat = c;
+  renderChips();
+  render();
+}
+
+$("q").addEventListener("input", render);
+
+// data 폴더의 plants_01.json, plants_02.json...을 없는 번호가 나올 때까지 차례로 읽는다.
+// 서버(Flask)에서든 GitHub Pages에서든 똑같이 동작 — 파일만 추가하면 자동 반영.
+async function loadPlants() {
+  const all = [];
+  for (let i = 1; i <= 50; i++) {
+    const name = "data/plants_" + String(i).padStart(2, "0") + ".json";
+    try {
+      const r = await fetch(name);
+      if (!r.ok) break;
+      all.push(...await r.json());
+    } catch (e) { break; }
+  }
+  PLANTS = all;
+  $("total").textContent = all.length;
+  renderChips();
+  render();
+}
+loadPlants();
+</script>
+</body>
+</html>
